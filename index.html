@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>उधारी खाता</title>
+<meta name="claude:search" content="किराना दुकान के लिए सरल हिंदी उधारी खाता। ग्राहक जोड़ें, बड़े नंबर बटनों से उधार या जमा लिखें और बाकी देखें। A udhar bahi khata ledger similar to Khatabook or OkCredit.">
+<style>
+:root{--bg:#fff;--ink:#14231b;--mut:#647067;--line:#e3e9e5;--g:#0a8f3c;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101813;--ink:#eef5f0;--mut:#9db0a3;--line:#2a372f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101813;--ink:#eef5f0;--mut:#9db0a3;--line:#2a372f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:440px;margin:auto}
+header{background:linear-gradient(135deg,#033b1c,#0a8f3c);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:16px 16px 34px}
+section{background:var(--bg);border-radius:22px 22px 0 0;margin-top:-20px;padding:16px;min-height:70vh}
+button,input,select,textarea,.btn{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-decoration:none}
+input,select,textarea,.wide{display:block;width:100%;margin-top:12px;text-align:center}
+header button{background:none;border:0;color:#fff;font-size:1.4rem;padding:4px 10px}
+.pri{background:#0a8f3c;border-color:#0a8f3c;color:#fff;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.card{border-radius:14px;padding:14px;text-align:center;color:#14231b}.card b{display:block;font-size:1.4rem}
+.blue{background:#d9ecff}.mint{background:#d8f5e6}.yel{background:#fff1c9}.pur{background:#ece0ff}.pink{background:#ffe0e0;color:#b3161b}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}
+.row span:nth-child(2){flex:1}small{display:block;color:var(--mut)}
+.av{width:44px;height:44px;border-radius:50%;background:#cfe9da;color:#05602a;display:grid;place-items:center;font-weight:800;flex:none}
+.tag{border-radius:10px;padding:6px 10px;font-weight:700;text-align:center}
+.mid{text-align:center}.big{font-size:4rem}
+nav{position:sticky;bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--bg);border-top:1px solid var(--line)}
+nav button{flex:1;border:0;padding:8px 0;font-size:.75rem}nav .on{color:var(--g);font-weight:700}
+#menu{position:fixed;inset:0;background:#0007;z-index:5}
+#menu div{width:75%;max-width:300px;height:100%;background:#04401f;padding:calc(env(safe-area-inset-top,0px) + 24px) 14px}
+#menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff}
+svg{width:100%;height:auto}#msg{color:#c4261d;text-align:center}
+</style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#033b1c"><link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<main id="app"></main>
+<script>
+const K='udhari-v1',S='udhari-shop';
+let data=[],shop={n:'',u:''},view='splash',cur=null,q='',ask='',msg='',type=1,range=1,last=null,menu=false;
+try{data=JSON.parse(localStorage.getItem(K))||[];shop=JSON.parse(localStorage.getItem(S))||shop}catch(e){}
+const app=document.getElementById('app'),$=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rs=n=>'₹'+Math.abs(n).toLocaleString('en-IN');
+const sum=a=>Math.round(a.reduce((t,n)=>t+n,0)*100)/100;
+const bal=c=>sum(c.t.map(x=>x.a));
+const iso=(ago=0)=>{const d=new Date();d.setDate(d.getDate()-ago);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const when=x=>x.day?new Date(x.day+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):x.on;
+const all=()=>data.flatMap(c=>c.t.map(x=>({...x,c})));
+const udh=t=>sum(t.filter(x=>x.a>0).map(x=>x.a)),jama=t=>-sum(t.filter(x=>x.a<0).map(x=>x.a));
+const B=(go,t,c='')=>`<button data-go="${go}" class="${c}">${t}</button>`;
+const card=(c,i,t,v)=>`<div class="card ${c}">${i}<div>${t}</div><b>${v}</b></div>`;
+const av=c=>`<span class="av">${esc(c.n[0])}</span>`;
+const row=(c,sub,right)=>`<button class="row" data-id="${esc(c.id)}">${av(c)}<span><b>${esc(c.n)}</b><small>${sub}</small></span>${right}</button>`;
+const tag=b=>`<span class="tag ${b>0?'pink':'mint'}">${rs(b)}<br><small>${b>0?'Due':b<0?'Advance':'Clear'}</small></span>`;
+const wa=c=>{let p=c.p.replace(/\D/g,'');if(p.length===10)p='91'+p;return `https://wa.me/${p}?text=${encodeURIComponent(`${c.n}${c.v?' From '+c.v:''} aapka ${rs(bal(c))} baaki hai. ${shop.n||'Dwivedi kirana store'}`)}`};
+let qr='';try{qr=localStorage.getItem('udhari-qr')||''}catch(e){}
+const scan=()=>qr?`<p class="mid"><img src="${esc(qr)}" alt="Payment QR" style="max-width:100%;border-radius:12px"><small>Scan karke payment karein</small></p>`:'<p class="mid"><small>Settings mein apna QR scanner jodein.</small></p>';
+function save(){try{localStorage.setItem(K,JSON.stringify(data));localStorage.setItem(S,JSON.stringify(shop))}catch(e){msg='Save nahi hua. Backup copy karein.'}}
+function list(){$('list').innerHTML=data.filter(c=>(c.n+c.p).toLowerCase().includes(q.toLowerCase())).map(c=>row(c,esc(c.p),tag(bal(c)))).join('')||'<p class="mid">Koi customer nahi.</p>'}
+function chart(){
+  const n=range===1?7:range===7?28:180,step=n/(range===1?7:range===7?4:6),t=all(),v=[];
+  for(let i=n-step;i>=0;i-=step)v.push(udh(t.filter(x=>x.day<=iso(i)&&x.day>iso(i+step))));
+  const m=Math.max(...v,1),p=v.map((y,i)=>[10+i*300/(v.length-1),100-y/m*90]);
+  return `<svg viewBox="0 0 320 110"><polyline fill="none" stroke="#0a8f3c" stroke-width="3" points="${p.join(' ')}"/>${p.map(a=>`<circle cx="${a[0]}" cy="${a[1]}" r="4" fill="#0a8f3c"/>`).join('')}</svg><small class="mid">Udhaar: purane se aaj tak</small>`;
+}
+function draw(){
+  const c=data.find(x=>x.id===cur),t=all(),due=data.filter(x=>bal(x)>0);
+  let title='Udhari Khata',h='',right=B('remind','🔔');
+  if(view==='splash'){app.innerHTML=`<section class="mid" style="margin:0;min-height:90vh;padding-top:18vh"><div class="big">📗🤝</div><h1>Udhari Khata</h1><p>Simple Hisab, Smart Vyapar</p><p>Udhaar do…<br>Hisaab rakho…</p>${B('home','Shuru karein','pri wide')}</section>`;return}
+  if(view==='home')h=`<h2>🏪 ${esc(shop.n||'Mera Dukaan')}</h2><small>Vyapar ka sahi hisaab</small><div class="grid">${card('blue','👥','Total Customers',data.length)}${card('mint','💰','Total Udhaar',rs(udh(t)))}${card('yel','✅','Total Vasooli',rs(jama(t)))}${card('pur','⚖️','Baki Rakam',rs(sum(due.map(bal))))}</div><h3>Recent Activity</h3>${t.sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,5).map(x=>row(x.c,`${rs(x.a)} ${x.a>0?'udhaar':'jama'}`,`<small>${when(x)}</small>`)).join('')||'<p>Abhi koi entry nahi.</p>'}`;
+  if(view==='cust'){title='Customers';right=B('new','➕');h=`<input id="q" placeholder="🔍 Search customer..." value="${esc(q)}"><div id="list"></div>`}
+  if(view==='new'){title='Add Customer';h=`<input id="n" placeholder="Naam"><input id="p" type="tel" placeholder="Mobile number"><input id="v" placeholder="Gaon ka naam">${B('addc','Add Customer','pri wide')}`}
+  if(view==='person'){title='Customer Details';h=`<div class="mid"><span class="av" style="margin:auto;width:90px;height:90px;font-size:2.4rem">${esc(c.n[0])}</span><h2>${esc(c.n)}</h2><small>${esc(c.p)}</small></div>${c.p?`<a class="btn wide" href="tel:${esc(c.p)}">📞 Call</a>`:''}<div class="grid">${card('mint','⬆️','Total Udhaar',rs(udh(c.t)))}${card('mint','⬇️','Total Jama',rs(jama(c.t)))}</div>${card('pink','❗',bal(c)<0?'Advance':'Baki Rakam',rs(bal(c)))}<div class="grid">${B('give','Add Udhaar','pri')}${B('get','Payment Liya','pri')}</div><h3>Transaction History</h3>${c.t.map(x=>`<div class="row"><span class="tag ${x.a>0?'pink':'mint'}">${x.a>0?'⬆':'⬇'}</span><span><b>${rs(x.a)} ${x.a>0?'Udhaar':'Jama'}</b><small>${esc(when(x))} ${esc(x.d)}</small></span></div>`).reverse().join('')}${c.t.length?B('undo','Aakhri entry hatayein','wide'):''}${B('del','Customer hatayein','wide')}<input id="ev" placeholder="Gaon ka naam" value="${esc(c.v)}">${B('village','Gaon save karein','wide')}${c.p&&bal(c)>0?`<a class="btn wide pri" target="_blank" rel="noopener" href="${wa(c)}">WhatsApp par yaad dilayein</a>`:''}${qr&&bal(c)>0?B('share','📤 Message + QR bhejein','wide pri'):''}${B('qr','📷 QR Scanner dikhayein','wide')}`}
+  if(view==='add'){title=type>0?'Add Udhaar':'Payment';h=`<div class="mid big">${type>0?'💰':'💵'}</div><h2 class="mid">${type>0?'Naya Udhaar':'Payment Jama'}</h2><select id="who"><option value="">Customer Select Kare</option>${data.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc(x.n)}</option>`).join('')}</select><input id="a" type="number" inputmode="decimal" placeholder="₹ Amount Enter Kare"><input id="d" placeholder="Description (Optional)">${B('ok',type>0?'Add Udhaar':'Jama Karein','pri wide')}${B('new','+ Naya customer','wide')}`}
+  if(view==='done'){title=type>0?'Udhaar Added':'Payment Received';h=`<div class="mid"><div class="big">✅</div><h2>${title}!</h2>${card('mint','',when(last),rs(last.a))}${B('person','OK','pri wide')}</div>`}
+  if(view==='report'){title='Reports';const f=t.filter(x=>x.day>iso(range));h=`<div class="grid" style="grid-template-columns:1fr 1fr 1fr">${[[1,'Daily'],[7,'Weekly'],[30,'Monthly']].map(([n,l])=>`<button data-range="${n}" class="${range===n?'pri':''}">${l}</button>`).join('')}</div>${chart()}<div class="grid">${card('mint','⬇️','Total Jama',rs(jama(f)))}${card('pink','⬆️','Total Udhaar',rs(udh(f)))}</div>`}
+  if(view==='remind'){title='Reminder';h=`${card('yel','🔔','Payment Reminder',due.length+' customers ka payment baaki')}${due.map(x=>`<div class="row">${av(x)}<span><b>${esc(x.n)}</b><small>${rs(bal(x))}</small></span>${x.p?`<a class="btn pri" target="_blank" rel="noopener" href="${wa(x)}">Send</a>`:'<small>No number</small>'}</div>`).join('')}`}
+  if(view==='set'){title='Settings';h=`<input id="sn" placeholder="Dukaan ka naam" value="${esc(shop.n||'Dwivedi kirana store')}"><label class="btn wide">📷 QR Scanner ki photo chunein<input id="qf" type="file" accept="image/*" hidden></label>${qr?scan():''}${B('shop','Save','pri wide')}<textarea id="bk" rows="3" placeholder="Restore ke liye backup yahan paste karein"></textarea>${B('copy','💼 Backup Data','wide')}${B('restore','♻️ Restore Data','wide')}${B('theme','🌙 App Theme: Light / Dark','wide')}<p class="mid"><small>Udhari Khata 1.0. Data isi phone ke browser mein rehta hai.</small></p>`}
+  if(view==='qr'){title='QR Scanner';h=scan()}
+  const nav=[['home','🏠','Home'],['cust','👥','Customers'],['give','➕','Add'],['report','📊','Reports'],['set','⚙️','More']];
+  app.innerHTML=`<header>${['home','report'].includes(view)?B('menu','☰'):B('back','←')}<b>${title}</b>${right}</header><section>${h}<p id="msg">${msg}</p></section><nav>${nav.map(([v,i,l])=>B(v,i+'<br>'+l,view===v?'on':'')).join('')}</nav>${menu?`<div id="menu"><div>${[['home','🏠 Home'],['cust','👥 Customers'],['report','📊 Reports'],['remind','🔔 Reminders'],['set','⚙️ Settings']].map(([v,l])=>B(v,l)).join('')}</div></div>`:''}`;
+  if(view==='cust'){list();$('q').oninput=e=>{q=e.target.value;list()}}
+}
+const go=v=>{view=v;msg=ask='';menu=false;draw();scrollTo(0,0)};
+app.onclick=async e=>{
+  if(e.target.id==='menu'){menu=false;return draw()}
+  const b=e.target.closest('button');if(!b)return;
+  const {id,go:k,range:r}=b.dataset,c=data.find(x=>x.id===cur);
+  if(id){cur=id;return go('person')}
+  if(r){range=+r;return draw()}
+  if(['del','undo','restore'].includes(k)&&ask!==k){ask=k;b.textContent='Pakka? Phir dabayein';return}
+  if(k==='menu'){menu=true;return draw()}
+  if(k==='share'){
+    const bin=atob(qr.split(',')[1]),file=new File([Uint8Array.from(bin,x=>x.charCodeAt(0))],'qr.jpg',{type:'image/jpeg'});
+    const data_={files:[file],text:decodeURIComponent(wa(c).split('text=')[1])};
+    try{
+      if(!navigator.canShare||!navigator.canShare(data_))throw 0;
+      await navigator.share(data_);
+    }catch(x){if(x.name!=='AbortError')$('msg').textContent='Is jagah se photo share nahi ho rahi. WhatsApp par message bhejkar QR ki photo gallery se alag bhejein.'}
+    return;
+  }
+  if(k==='village'){c.v=$('ev').value.trim();save();return go('person')}
+  if(k==='back')return go(view==='qr'?'person':view==='person'||view==='new'?'cust':'home');
+  if(k==='give'||k==='get'){type=k==='give'?1:-1;if(view!=='person')cur=null;return go('add')}
+  if(k==='addc'){
+    const n=$('n').value.trim();
+    if(!n){$('msg').textContent='Pehle naam likhein.';return}
+    cur=Date.now().toString(36);data.push({id:cur,n,p:$('p').value.trim(),v:$('v').value.trim(),t:[]});save();return go('person');
+  }
+  if(k==='ok'){
+    const x=data.find(y=>y.id===$('who').value),a=Number($('a').value);
+    if(!x||!(a>0)){$('msg').textContent='Customer aur sahi amount chunein.';return}
+    cur=x.id;last={a:a*type,d:$('d').value.trim(),day:iso(),ts:Date.now()};x.t.push(last);save();return go('done');
+  }
+  if(k==='undo'){c.t.pop();save();return go('person')}
+  if(k==='del'){data=data.filter(x=>x!==c);save();return go('cust')}
+  if(k==='shop'){shop={n:$('sn').value.trim()};save();return go('home')}
+  if(k==='theme'){const d=document.documentElement,dark=getComputedStyle(d).colorScheme==='dark';d.dataset.theme=dark?'light':'dark';return}
+  if(k==='copy'){
+    const s=JSON.stringify(data);
+    try{await navigator.clipboard.writeText(s);$('msg').textContent='Copy ho gaya. WhatsApp par khud ko bhejein.'}
+    catch(x){$('bk').value=s;$('bk').select();$('msg').textContent='Upar ka poora text copy karein.'}
+    return;
+  }
+  if(k==='restore'){
+    try{
+      const d=JSON.parse($('bk').value);
+      if(!Array.isArray(d)||!d.every(x=>x.id&&typeof x.n==='string'&&typeof x.p==='string'&&Array.isArray(x.t)))throw 0;
+      data=d;save();return go('home');
+    }catch(x){$('msg').textContent='Backup sahi nahi hai.';return}
+  }
+  go(k);
+};
+app.onchange=e=>{
+  if(e.target.id!=='qf'||!e.target.files[0])return;
+  const im=new Image(),r=new FileReader();
+  im.onload=()=>{
+    const k=Math.min(1,700/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+    cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    qr=cv.toDataURL('image/jpeg',.92);msg='QR save ho gaya.';
+    try{localStorage.setItem('udhari-qr',qr)}catch(x){msg='QR save nahi hua.'}
+    draw();
+  };
+  r.onload=()=>im.src=r.result;r.readAsDataURL(e.target.files[0]);
+};
+draw();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage&&navigator.storage.persist&&navigator.storage.persist();</script>
+</body>
+</html>
